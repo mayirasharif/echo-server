@@ -68,13 +68,36 @@ def MULTIPLY(a, b):
 def MAX(a, b):
     return max(a, b)
 
+def COMPARE_CLOCK(a, b):
+    # Returns the earliest report based on [k]
+
+    # Returns equal timestamps
+    if a == b:
+        return "equal"
+        
+
+    for k in range(len(a)):
+        if a[k] > b[k]:
+            return b
+
+
+    return a
+
+def SHOW_CLOCK(a):
+    return a.VectorClock()
+
 # Function dictionary
 
 procedures = {
     'ADD': ADD, 
     'SUBTRACT': SUBTRACT,
     'MULTIPLY': MULTIPLY,
-    'MAX': MAX
+    'MAX': MAX,
+    'LOCAL_EVENT': None,
+    'SHOW_CLOCK': None,
+    'EXPORT_CLOCK': None,
+    'IMPORT_CLOCK': None,
+    'COMPARE_CLOCK': None
 }
 
 # Parameter Marshaling / Unmarshaling
@@ -126,3 +149,8 @@ clock to the message.
 k. Then increment the receiver’s own component. 
 
 """
+
+class VectorClock():
+    def __init__(self, process_id):
+        self.process_id = process_id
+        self.clock = [0, 0, 0, 0]
