@@ -106,3 +106,23 @@ while True:
     t = threading.Thread(target=rpc_to_client, args=(client, addr))
     t.start()
     
+
+
+
+# Project 3 - Vector Clock Logic
+
+"""
+Assume one server (process 0) and up to three simultaneously connected clients (processes 1–3). Use a 
+four-element vector clock [v0,v1,v2,v3]. Each client maintains its own vector clock; the server maintains 
+one vector clock shared by all of its client-handling threads. Initially, all components are zero. The vector 
+clock is updated as follows:  
+
+• For a local event at process i, increment its own component: VC[i] = VC[i] + 1. 
+
+• Before sending a message, increment the sender’s component and attach the resulting vector 
+clock to the message. 
+
+• When receiving a message containing vector clock M, first set VC[k] = max(VC[k], M[k]) for every 
+k. Then increment the receiver’s own component. 
+
+"""
