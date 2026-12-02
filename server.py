@@ -127,19 +127,14 @@ def MAX(a, b):
     return max(a, b)
 
 
-
+1
 # Function dictionary
 
 procedures = {
     'ADD': ADD, 
     'SUBTRACT': SUBTRACT,
     'MULTIPLY': MULTIPLY,
-    'MAX': MAX,
-    'LOCAL_EVENT': None,
-    'SHOW_CLOCK': None,
-    'EXPORT_CLOCK': None,
-    'IMPORT_CLOCK': None,
-    'COMPARE_CLOCK': None
+    'MAX': MAX
 }
 
 # Parameter Marshaling / Unmarshaling
