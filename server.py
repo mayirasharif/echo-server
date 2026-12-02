@@ -4,13 +4,29 @@ import threading
 # Create the Socket.
 server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
+
+
 # Bind the socket to a Host and Port.
 HOST = '127.0.0.1'
 PORT = 8888
 server_socket.bind((HOST, PORT))
 
+# Server Clock.
+class VectorClock():
+    def __init__(self, process_id):
+        self.process_id = process_id
+        self.clock = [0, 0, 0, 0]
+server_clock = VectorClock(0)
+
 # Listen for multiple clients.
 server_socket.listen()
+
+# (Project 3) - Limit to 3 clients. 
+next_client_id = 0
+
+def increment(client_clock):
+    server_clock.clock[0] = client_clock[client_clock.clock[client_clock.process_id]] + 1
+    return
 
 # Our echo client function
 def echo_to_client(client, addr):
@@ -83,8 +99,9 @@ def COMPARE_CLOCK(a, b):
 
     return a
 
+# display client's current vector clock
 def SHOW_CLOCK(a):
-    return a.VectorClock()
+    return 
 
 # Function dictionary
 
@@ -109,22 +126,25 @@ def unmarshal(msg):
     msg = msg.strip()
     msg = msg.split(",")
 
-    if len(msg) != 3:
+    if len(msg) != 4:
         raise ValueError("Message does not contain all parameters")
     try:
         a = int(msg[1])
         b = int(msg[2])
+        clock = list(msg[3])
     except ValueError:
         raise ValueError("Parameters are of incorrect type")
 
     if msg[0] not in procedures:
         raise ValueError("Procedure is not supported")
-    return msg[0], a, b
+    return msg[0], a, b, clock
 
 # Continuous While Loop for continuous listening.
 while True:
 
     # Accept client connection.
+    if next_client_id > 3:
+        raise Error("Max clients reached")
     client, addr = server_socket.accept()
     t = threading.Thread(target=rpc_to_client, args=(client, addr))
     t.start()
