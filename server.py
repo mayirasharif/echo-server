@@ -34,7 +34,8 @@ clock_lock = threading.Lock()
 server_socket.listen()
 
 # (Project 3) - Limit to 3 clients. 
-next_client_id = 0
+client_slots = [False, False, False]
+client_ids_lock = threading.Lock()
 
 # Our echo client function
 def echo_to_client(client, addr):
@@ -54,7 +55,7 @@ def echo_to_client(client, addr):
     client.close()
 
 # Our RPC logic
-def rpc_to_client(client, addr):
+def rpc_to_client(client, addr, id):
     # server clock ticks
     buffer = b''
     try:
@@ -88,7 +89,8 @@ def rpc_to_client(client, addr):
                 client.sendall(response.encode("utf-8"))
     finally:
         client.close()
-            
+        with client_ids_lock:
+            client_slots[id - 1] = False # free the slot            
 
 
 
@@ -106,24 +108,7 @@ def MULTIPLY(a, b):
 def MAX(a, b):
     return max(a, b)
 
-def COMPARE_CLOCK(a, b):
-    # Returns the earliest report based on [k]
 
-    # Returns equal timestamps
-    if a == b:
-        return "equal"
-        
-
-    for k in range(len(a)):
-        if a[k] > b[k]:
-            return b
-
-
-    return a
-
-# display client's current vector clock
-def SHOW_CLOCK(a):
-    return 
 
 # Function dictionary
 
@@ -169,10 +154,24 @@ def unmarshal(msg):
 while True:
 
     # Accept client connection.
-    if next_client_id > 3:
-        raise Error("Max clients reached")
     client, addr = server_socket.accept()
-    t = threading.Thread(target=rpc_to_client, args=(client, addr))
+
+    # Finding an ID for our new client.
+    client_id = None
+    with client_ids_lock:
+        for index in range(3):
+            if not client_slots[index]:
+                client_slots[index] = True
+                client_id = index + 1
+                break
+    # Full client list, then close
+    if client_id is None:
+        client.sendall(b"BUSY\n")
+        client.close()
+        continue
+
+    client.sendall(f"{client_id}\n".encode("utf-8"))
+    t = threading.Thread(target=rpc_to_client, args=(client, addr, client_id))
     t.start()
     
 

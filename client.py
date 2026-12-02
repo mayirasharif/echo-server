@@ -19,12 +19,20 @@ class VectorClock():
         self.clock = [max(own, recieved) for own, recieved in zip(self.clock, msg_clock)]
         self.tick()
 
-client_clock = VectorClock(1)
+
 
 
 
 
 reader = client.makefile("r", encoding="utf-8")
+assigned_id = reader.readline().strip()
+if assigned_id == "BUSY":
+    print("Server is full; try again later.")
+    reader.close()
+    client.close()
+    raise SystemExit
+client_id = int(assigned_id)
+client_clock = VectorClock(client_id)
 
 # Parameter Marshaling / Unmarshaling
 def marshal(msg):
@@ -68,7 +76,9 @@ def COMPARE_CLOCK(a, b):
 
     return "Concurrent"
 
-
+def IMPORT_CLOCK(clock, timestamp_text):
+    clock.receive(parse_clock(timestamp_text)) # tick
+    return clock.clock.copy()
 
 
 # User input loop
@@ -104,6 +114,14 @@ while True:
             print(f"Invalid clock: {exc}")
             continue
 
+    if procedure == "IMPORT_CLOCK":
+        try:
+            timestamp_text = input("Enter timestamp to import: ")
+            updated_clock = IMPORT_CLOCK(client_clock, timestamp_text)
+            print("Updated clock", updated_clock)
+        except ValueError as exc:
+            print(f"Invalid clock: {exc}")
+        continue
 
     if procedure == "":
         break
