@@ -20,6 +20,8 @@ class VectorClock():
         self.tick()
 
 
+def log_client_event(clock, event):
+    print(f"[Client {clock.process_id}] {event}\nVC = {clock.clock}")
 
 
 
@@ -78,6 +80,7 @@ def COMPARE_CLOCK(a, b):
 
 def IMPORT_CLOCK(clock, timestamp_text):
     clock.receive(parse_clock(timestamp_text)) # tick
+    log_client_event(clock, "RECEIVE imported clock")
     return clock.clock.copy()
 
 
@@ -92,6 +95,7 @@ while True:
     if procedure == "LOCAL_EVENT":
         client_clock.tick()
         print("Clock:", client_clock.clock)
+        log_client_event(client_clock, "LOCAL_EVENT")
         continue
 
     if procedure == "SHOW_CLOCK":
@@ -100,6 +104,7 @@ while True:
 
     if procedure == "EXPORT_CLOCK":
         client_clock.tick()
+        log_client_event(client_clock, "SEND exported clock")
         print("Copy this clock:", ":".join(map(str, client_clock.clock)))
         continue
 
@@ -135,6 +140,7 @@ while True:
     client_clock.tick()
     clock_text = ":".join(str(value) for value in client_clock.clock)
     response = f"{procedure},{a},{b}, {clock_text}"
+    log_client_event(client_clock, f"SEND {procedure}({a},{b})")
 
     
     client.sendall(marshal(response).encode("utf-8"))
@@ -147,6 +153,8 @@ while True:
     try:
         status, value, recieved_clock = unmarshal(server_letter)
         client_clock.receive(recieved_clock)
+        event = f"RECEIVE response {value}" if status == "COMPLETE" else f"RECEIVE error {value}"
+        log_client_event(client_clock, event)
     except ValueError as exc:
         print(f"Client failure: {exc}")
         continue

@@ -11,6 +11,10 @@ HOST = '127.0.0.1'
 PORT = 8888
 server_socket.bind((HOST, PORT))
 
+# log events
+def log_server_event(event):
+    print(f"[Server] {event}\nVC = {server_clock.clock}")
+
 # Server Clock.
 class VectorClock():
     def __init__(self, process_id):
@@ -55,7 +59,7 @@ def echo_to_client(client, addr):
     client.close()
 
 # Our RPC logic
-def rpc_to_client(client, addr, id):
+def rpc_to_client(client, addr, client_id):
     # server clock ticks
     buffer = b''
     try:
@@ -72,6 +76,7 @@ def rpc_to_client(client, addr, id):
                     procedure, a, b, received_clock = unmarshal(raw.decode("utf-8"))
                     with clock_lock:
                         server_clock.receive(received_clock)
+                        log_server_event(f"RECEIVE from Client {client_id}")
 
         
                     result = procedures[procedure](a, b)
@@ -137,18 +142,16 @@ def unmarshal(msg):
     procedure, a_text, b_text, clock_text = parts
     # Check clock is valid, also a, b
     try:
-        a = int(a_text)
-        b = int(b_text)
         clock = [int(value) for value in clock_text.split(":")]
     except ValueError:
-        raise ValueError("Invalid args or clock")
+        raise ValueError("Invalid clock")
 
-    if len(clock) != 4:
-        raise ValueError("Clock needs 4 components")
+    if len(clock) != 4 or any(value < 0 for value in clock):
+        raise ValueError("Clock needs components >= 0")
     if procedure not in procedures or procedures[procedure] is None:
         raise ValueError("Procedure not supported")
 
-    return procedure, a, b, clock
+    return procedure, a_text, b_text, clock
 
 # Continuous While Loop for continuous listening.
 while True:
@@ -176,26 +179,3 @@ while True:
     
 
 
-
-# Project 3 - Vector Clock Logic
-
-"""
-Assume one server (process 0) and up to three simultaneously connected clients (processes 1–3). Use a 
-four-element vector clock [v0,v1,v2,v3]. Each client maintains its own vector clock; the server maintains 
-one vector clock shared by all of its client-handling threads. Initially, all components are zero. The vector 
-clock is updated as follows:  
-
-• For a local event at process i, increment its own component: VC[i] = VC[i] + 1. 
-
-• Before sending a message, increment the sender’s component and attach the resulting vector 
-clock to the message. 
-
-• When receiving a message containing vector clock M, first set VC[k] = max(VC[k], M[k]) for every 
-k. Then increment the receiver’s own component. 
-
-"""
-
-class VectorClock():
-    def __init__(self, process_id):
-        self.process_id = process_id
-        self.clock = [0, 0, 0, 0]
