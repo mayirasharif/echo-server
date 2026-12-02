@@ -73,10 +73,20 @@ def rpc_to_client(client, addr, client_id):
                 raw, buffer = buffer.split(b'\n', 1)
                 try:
                     # add clock
-                    procedure, a, b, received_clock = unmarshal(raw.decode("utf-8"))
+                    procedure, a_text, b_text, received_clock = unmarshal(raw.decode("utf-8"))
                     with clock_lock:
                         server_clock.receive(received_clock)
                         log_server_event(f"RECEIVE from Client {client_id}")
+
+                    if procedure not in procedures or procedures[procedure] is None:
+                        raise ValueError("Procedure not supported")
+
+                    try:
+                        a = int(a_text)
+                        b = int(b_text)
+                    except ValueError:
+                        raise ValueError("Invalid arguments")
+                    
 
         
                     result = procedures[procedure](a, b)
@@ -84,18 +94,21 @@ def rpc_to_client(client, addr, client_id):
                     with clock_lock:
                         server_clock.tick()
                         clock_text = ":".join(str(value) for value in server_clock.clock)
+                        log_server_event(f"SEND response {result}")
+
                     response = f"COMPLETE,{result},{clock_text}\n"
 
                 except (ValueError, UnicodeDecodeError) as exc:
                     with clock_lock:
                         server_clock.tick()
                         clock_text = ":".join(str(value) for value in server_clock.clock)
+                        log_server_event(f"SEND error {exc}")
                     response = f"ERR,{str(exc).replace(',',';')},{clock_text}\n"
                 client.sendall(response.encode("utf-8"))
     finally:
         client.close()
         with client_ids_lock:
-            client_slots[id - 1] = False # free the slot            
+            client_slots[client_id - 1] = False # free the slot            
 
 
 
@@ -130,8 +143,7 @@ procedures = {
 }
 
 # Parameter Marshaling / Unmarshaling
-def marshal(procedure, a, b):
-    return f"{procedure},{a},{b},{clock}\n"
+
 
 # Unmarshal an incoming request from a client.
 def unmarshal(msg):
@@ -148,8 +160,6 @@ def unmarshal(msg):
 
     if len(clock) != 4 or any(value < 0 for value in clock):
         raise ValueError("Clock needs components >= 0")
-    if procedure not in procedures or procedures[procedure] is None:
-        raise ValueError("Procedure not supported")
 
     return procedure, a_text, b_text, clock
 
