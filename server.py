@@ -16,17 +16,25 @@ class VectorClock():
     def __init__(self, process_id):
         self.process_id = process_id
         self.clock = [0, 0, 0, 0]
-server_clock = VectorClock(0)
 
+    def tick(self):
+        self.clock[self.process_id] += 1
+
+    def receive(self, msg_clock):
+        if len(msg_clock) != 4:
+            raise ValueError("Vector clock must have four components")
+
+        # update the clock
+        self.clock = [max(own, recieved) for own, recieved in zip(self.clock, msg_clock)]
+        self.tick()
+
+server_clock = VectorClock(0)
+clock_lock = threading.Lock()
 # Listen for multiple clients.
 server_socket.listen()
 
 # (Project 3) - Limit to 3 clients. 
 next_client_id = 0
-
-def increment(client_clock):
-    server_clock.clock[0] = client_clock[client_clock.clock[client_clock.process_id]] + 1
-    return
 
 # Our echo client function
 def echo_to_client(client, addr):
@@ -47,6 +55,7 @@ def echo_to_client(client, addr):
 
 # Our RPC logic
 def rpc_to_client(client, addr):
+    # server clock ticks
     buffer = b''
     try:
         while True:
@@ -58,11 +67,24 @@ def rpc_to_client(client, addr):
             while b'\n' in buffer:
                 raw, buffer = buffer.split(b'\n', 1)
                 try:
-                    procedure, a, b = unmarshal(raw.decode("utf-8"))
+                    # add clock
+                    procedure, a, b, received_clock = unmarshal(raw.decode("utf-8"))
+                    with clock_lock:
+                        server_clock.receive(received_clock)
+
+        
                     result = procedures[procedure](a, b)
-                    response = f"COMPLETE,{result}\n"
+
+                    with clock_lock:
+                        server_clock.tick()
+                        clock_text = ":".join(str(value) for value in server_clock.clock)
+                    response = f"COMPLETE,{result},{clock_text}\n"
+
                 except (ValueError, UnicodeDecodeError) as exc:
-                    response = f"ERR,{exc}\n"
+                    with clock_lock:
+                        server_clock.tick()
+                        clock_text = ":".join(str(value) for value in server_clock.clock)
+                    response = f"ERR,{str(exc).replace(',',';')},{clock_text}\n"
                 client.sendall(response.encode("utf-8"))
     finally:
         client.close()
@@ -119,25 +141,29 @@ procedures = {
 
 # Parameter Marshaling / Unmarshaling
 def marshal(procedure, a, b):
-    return f"{procedure},{a},{b}\n"
+    return f"{procedure},{a},{b},{clock}\n"
 
 # Unmarshal an incoming request from a client.
 def unmarshal(msg):
-    msg = msg.strip()
-    msg = msg.split(",")
-
-    if len(msg) != 4:
+    parts = msg.strip().split(",", 3)
+    if len(parts) != 4:
         raise ValueError("Message does not contain all parameters")
-    try:
-        a = int(msg[1])
-        b = int(msg[2])
-        clock = list(msg[3])
-    except ValueError:
-        raise ValueError("Parameters are of incorrect type")
 
-    if msg[0] not in procedures:
-        raise ValueError("Procedure is not supported")
-    return msg[0], a, b, clock
+    procedure, a_text, b_text, clock_text = parts
+    # Check clock is valid, also a, b
+    try:
+        a = int(a_text)
+        b = int(b_text)
+        clock = [int(value) for value in clock_text.split(":")]
+    except ValueError:
+        raise ValueError("Invalid args or clock")
+
+    if len(clock) != 4:
+        raise ValueError("Clock needs 4 components")
+    if procedure not in procedures or procedures[procedure] is None:
+        raise ValueError("Procedure not supported")
+
+    return procedure, a, b, clock
 
 # Continuous While Loop for continuous listening.
 while True:

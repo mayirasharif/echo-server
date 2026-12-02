@@ -56,7 +56,7 @@ while True:
 
     client_clock.tick()
     clock_text = ":".join(str(value) for value in client_clock.clock)
-    response = f"{procedure},{a},{b}, {clock.text}"
+    response = f"{procedure},{a},{b}, {clock_text}"
 
     
     client.sendall(marshal(response).encode("utf-8"))
