@@ -40,11 +40,71 @@ def unmarshal(msg):
     clock = [int(component) for component in clock_text.split(":")]
     return status, value, clock
 
+# Local Functions
+
+## helper funcinots
+def parse_clock(text):
+    try:
+        clock = [int(value) for value in text.strip().split(":")]
+    except ValueError:
+        raise ValueError("Enter four integers separated by colons, like 1:2:0:0")
+
+    if len(clock) != 4 or any(value < 0 for value in clock):
+        raise ValueError("A clock must contain four non-negative integers")
+    return clock
+
+# Compare function
+def COMPARE_CLOCK(a, b):
+    # Returns the earliest report based on [k]
+
+    # Returns equal timestamps
+    if a == b:
+        return "equal"
+
+    if all(x <= y for x, y in zip(a, b)):
+        return "A_BEFORE_B"
+    if all(y <= x for x, y in zip(a, b)):
+        return "B_BEFORE_A"
+
+    return "Concurrent"
+
+
+
+
 # User input loop
 
 while True:
 
-    procedure = input("Enter operation (Press enter to quit):").upper()
+    procedure = input("Enter operation (Press enter to quit):").strip().upper()
+    if not procedure:
+        break
+
+    if procedure == "LOCAL_EVENT":
+        client_clock.tick()
+        print("Clock:", client_clock.clock)
+        continue
+
+    if procedure == "SHOW_CLOCK":
+        print("Clock:", client_clock.clock)
+        continue
+
+    if procedure == "EXPORT_CLOCK":
+        client_clock.tick()
+        print("Copy this clock:", ":".join(map(str, client_clock.clock)))
+        continue
+
+    if procedure == "COMPARE_CLOCK":
+        try:
+            a_clock = parse_clock(input("Enter timestamp A: "))
+            b_clock = parse_clock(input("Enter timestamp B: "))
+            res = COMPARE_CLOCK(a_clock, b_clock)
+            print(res)
+            continue
+        except ValueError as exc:
+            print(f"Invalid clock: {exc}")
+            continue
+
+
     if procedure == "":
         break
     a = input("Enter first integer (Press enter to quit):")
